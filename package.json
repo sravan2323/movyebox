@@ -1,0 +1,21 @@
+{
+  "name": "movyebox",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "pnpm --filter @movyebox/db migrate",
+    "db:seed": "pnpm --filter @movyebox/db seed",
+    "ingest": "pnpm --filter @movyebox/worker ingest",
+    "embed": "pnpm --filter @movyebox/worker embed"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "~5.9.3"
+  }
+}

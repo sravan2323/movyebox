@@ -1,0 +1,17 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: movyebox
+      POSTGRES_PASSWORD: movyebox
+      POSTGRES_DB: movyebox
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U movyebox"]
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:
