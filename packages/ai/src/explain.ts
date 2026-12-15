@@ -1,5 +1,5 @@
 import type { AdvisorContext, Candidate, MatchLabel, ParsedRequest, Recommendation } from "./types";
-import type { Seed } from "./retrieve";
+import { MOOD_GENRES, MOOD_KEYWORDS, type Seed } from "./retrieve";
 
 export const LANGUAGE_NAMES: Record<string, string> = {
   en: "English", ml: "Malayalam", ta: "Tamil", te: "Telugu", kn: "Kannada", hi: "Hindi", bn: "Bengali", mr: "Marathi",
@@ -31,7 +31,7 @@ export function templateExplain(c: Candidate, p: ParsedRequest, ctx: AdvisorCont
     const sameDir = c.directors.filter((d) => seed.directors.includes(d));
     const themes = c.keywords.filter((k) => seed.keywords.includes(k)).slice(0, 3);
     if (sameDir.length) why.push(`From ${list(sameDir)}, who also directed ${seed.title}.`);
-    if (shared.length) why.push(`Shares the ${list(shared).toLowerCase()} genres with ${seed.title}.`);
+    if (shared.length) why.push(`${shared.length === 1 ? "Same genre" : "Same genres"} as ${seed.title}: ${list(shared)}.`);
     if (themes.length) why.push(`Similar themes: ${themes.join(", ")}.`);
   }
   if (p.languages.length && c.originalLanguage && p.languages.includes(c.originalLanguage)) why.push(`A ${languageName(c.originalLanguage)} film, as you asked.`);
@@ -41,6 +41,12 @@ export function templateExplain(c: Candidate, p: ParsedRequest, ctx: AdvisorCont
     const fav = c.genres.filter((g) => ctx.favouriteGenreSlugs.includes(genreSlug(g)));
     if (fav.length) why.push(`Fits your taste for ${list(fav).toLowerCase()}.`);
   }
+  const moodGenres = c.genres.filter((g) => p.moods.some((m) => MOOD_GENRES[m]?.includes(genreSlug(g))));
+  const moodWords = p.moods.filter((m) => MOOD_KEYWORDS[m]?.test(c.keywords.join(" "))).length
+    ? c.keywords.filter((k) => p.moods.some((m) => MOOD_KEYWORDS[m]?.test(k))).slice(0, 3)
+    : [];
+  if (moodWords.length) why.push(`Themes of ${list(moodWords)} suit the mood you described.`);
+  else if (moodGenres.length && !askedGenres.length) why.push(`${list(moodGenres)}, which suits the mood you described.`);
   if (p.maxRuntime && c.runtimeMinutes) why.push(`Runs ${hm(c.runtimeMinutes)}, within your ${p.maxRuntime}-minute limit.`);
   if (c.ratingCount >= 5 && c.ratingAvg != null) why.push(`Rated ${c.ratingAvg.toFixed(1)}/5 by ${c.ratingCount} movyebox members.`);
   else if (c.providerVoteAvg != null && c.providerVoteCount >= 100 && c.providerVoteAvg >= 7)

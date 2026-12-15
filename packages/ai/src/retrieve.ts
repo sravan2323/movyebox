@@ -75,6 +75,26 @@ const MOOD_KEYWORDS: Partial<Record<Mood, RegExp>> = {
   scary: /supernatural|ghost|haunted|possession|slasher|monster/i,
 };
 
+/** Genres that usually fit a mood; used as a soft boost and in explanations. */
+export const MOOD_GENRES: Partial<Record<Mood, string[]>> = {
+  emotional: ["drama", "romance", "family"],
+  "feel-good": ["comedy", "family", "romance", "animation", "music"],
+  "not-depressing": ["comedy", "family", "romance", "animation", "music", "adventure"],
+  dark: ["crime", "thriller", "horror"],
+  funny: ["comedy"],
+  scary: ["horror"],
+  "mind-bending": ["mystery", "science-fiction", "thriller"],
+  romantic: ["romance"],
+  "fast-paced": ["action", "thriller"],
+};
+/** Genres that usually clash with a mood; a soft penalty. */
+const MOOD_CLASH: Partial<Record<Mood, string[]>> = {
+  "not-depressing": ["war", "crime", "horror"],
+  "feel-good": ["war", "crime", "horror", "thriller"],
+};
+
+export { MOOD_KEYWORDS };
+
 const genreSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /** Transparent score (PRD 9.2 step 5): similarity, genre fit, quality, popularity, preferences. */
@@ -90,6 +110,8 @@ export function scoreCandidates(cands: Candidate[], p: ParsedRequest, ctx: Advis
     const pop = Math.log1p(c.popularity) / Math.log1p(maxPop);
     const text = `${c.keywords.join(" ")} ${c.synopsis ?? ""}`;
     const moodHits = p.moods.filter((m) => MOOD_KEYWORDS[m]?.test(text)).length;
+    const moodGenre = p.moods.some((m) => MOOD_GENRES[m]?.some((g) => slugs.includes(g))) ? 1 : 0;
+    const moodClash = p.moods.some((m) => MOOD_CLASH[m]?.some((g) => slugs.includes(g))) ? 1 : 0;
     const seedKeywordOverlap = seed ? c.keywords.filter((k) => seed.keywords.includes(k)).length : 0;
     const sameDirector = seed ? c.directors.some((d) => seed.directors.includes(d)) : false;
     // The seed's first-listed genre is usually its primary one (TMDB orders by relevance).
@@ -103,6 +125,8 @@ export function scoreCandidates(cands: Candidate[], p: ParsedRequest, ctx: Advis
       (p.topRated ? 0.35 : 0.25) * quality +
       (p.hiddenGems ? -0.15 * pop + (providerQ > 0.2 ? 0.1 : 0) : 0.1 * pop) +
       0.05 * Math.min(moodHits, 2) +
+      0.1 * moodGenre -
+      0.12 * moodClash +
       0.04 * Math.min(seedKeywordOverlap, 3) +
       (sameDirector ? 0.05 : 0) +
       0.05 * prefLang;
